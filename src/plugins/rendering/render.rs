@@ -249,11 +249,11 @@ pub fn draw_scene(
 
     // draw player
     if let Ok((pos, _, _, _, status_effect)) = player_query.single() {
-        // note: the player is assumed to always be in the center of our viewpoint
+        let draw_position = world_to_screen(pos.world - camera_offset.0, terminal_size);
         let color: Color = status_effect
             .map(|effect| effect.color)
             .unwrap_or_else(|| Color::linear_rgba(1.0, 1.0, 1.0, 1.0));
-        frame.put_char(pos.tile, '@', color, Color::NONE);
+        frame.put_char(draw_position, '@', color, Color::NONE);
     }
 
     // draw portals

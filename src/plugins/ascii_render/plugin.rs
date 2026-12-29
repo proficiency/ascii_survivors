@@ -117,8 +117,8 @@ fn update_cinematic_camera(
     cinematic.current_offset = cinematic.current_offset.lerp(cinematic.target_offset, t);
 
     camera_offset.0 = IVec2::new(
-        cinematic.current_offset.x.floor() as i32,
-        cinematic.current_offset.y.floor() as i32,
+        cinematic.current_offset.x.round() as i32,
+        cinematic.current_offset.y.round() as i32,
     );
 }
 
@@ -140,6 +140,7 @@ fn update_cinematic_target(
         let center = IVec2::new((grid.grid_size.x / 2) as i32, (grid.grid_size.y / 2) as i32);
         let target = pos.world - center;
         cinematic.target_offset = target.as_vec2();
+        cinematic.current_offset = cinematic.target_offset;
     }
 }
 
