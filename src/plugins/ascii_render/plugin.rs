@@ -21,9 +21,11 @@ impl Plugin for AsciiRenderPlugin {
             .add_systems(Update, resize_ascii_grid)
             .add_systems(
                 Update,
-                update_cinematic_target.before(update_cinematic_camera),
+                (update_cinematic_target, update_cinematic_camera)
+                    .chain()
+                    .after(crate::plugins::player::player_movement)
+                    .before(crate::plugins::rendering::render_system),
             )
-            .add_systems(Update, update_cinematic_camera)
             .add_systems(
                 Update,
                 render_ascii_canvas.in_set(crate::plugins::core::GameSet::Rendering),
