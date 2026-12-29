@@ -8,10 +8,7 @@ use crate::{
 };
 use bevy::prelude::*;
 
-pub fn mana_regen_system(
-    mut player_query: Query<&mut Arcanum, With<PlayerTag>>,
-    time: Res<Time>,
-) {
+pub fn mana_regen_system(mut player_query: Query<&mut Arcanum, With<PlayerTag>>, time: Res<Time>) {
     if let Ok(mut arcanum) = player_query.single_mut() {
         arcanum.regenerate_mana(time.delta_secs());
     }
@@ -39,7 +36,9 @@ pub fn spell_casting_system(
 ) {
     let base_cooldown = 1.2_f32;
     let modified_cooldown = (base_cooldown * modifiers.cast_cooldown_multiplier).max(0.1);
-    timer.0.set_duration(std::time::Duration::from_secs_f32(modified_cooldown));
+    timer
+        .0
+        .set_duration(std::time::Duration::from_secs_f32(modified_cooldown));
     timer.0.tick(time.delta());
 
     if !timer.0.finished() || scene_lock.0 {
@@ -60,7 +59,13 @@ pub fn spell_casting_system(
 
         let player_pos = pos.world;
         arcanum
-            .cast_spell(&mut commands, SpellType::Fireball, player_pos, &targets, &modifiers)
+            .cast_spell(
+                &mut commands,
+                SpellType::Fireball,
+                player_pos,
+                &targets,
+                &modifiers,
+            )
             .ok();
 
         audio_events.write(AudioEvent {

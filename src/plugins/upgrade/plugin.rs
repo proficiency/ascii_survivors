@@ -1,8 +1,8 @@
 use bevy::prelude::*;
 
 use super::apply::apply_selected_upgrade;
-use super::pool::{select_random_upgrades, UpgradePool};
-use super::selection_input::{upgrade_selection_input, UpgradeNavTimer};
+use super::pool::{UpgradePool, select_random_upgrades};
+use super::selection_input::{UpgradeNavTimer, upgrade_selection_input};
 use super::selection_render::render_upgrade_selection;
 use crate::objects::PlayerTag;
 use crate::plugins::core::GameSet;
@@ -64,10 +64,7 @@ fn handle_show_upgrade_selection(
 
     let source = pending.queue.pop_front().unwrap();
 
-    let player_upgrades = player_query
-        .single()
-        .map(|u| u.clone())
-        .unwrap_or_default();
+    let player_upgrades = player_query.single().map(|u| u.clone()).unwrap_or_default();
 
     let options = select_random_upgrades(&pool, &player_upgrades, 3);
 
@@ -91,10 +88,7 @@ fn check_pending_upgrades(
     commands.remove_resource::<UpgradeSelectionState>();
 
     if let Some(source) = pending.queue.pop_front() {
-        let player_upgrades = player_query
-            .single()
-            .map(|u| u.clone())
-            .unwrap_or_default();
+        let player_upgrades = player_query.single().map(|u| u.clone()).unwrap_or_default();
 
         let options = select_random_upgrades(&pool, &player_upgrades, 3);
 

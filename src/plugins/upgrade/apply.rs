@@ -78,7 +78,11 @@ pub fn apply_upgrade(
         }
     }
 
-    if let Some(existing) = player_upgrades.acquired.iter_mut().find(|a| a.id == upgrade.id) {
+    if let Some(existing) = player_upgrades
+        .acquired
+        .iter_mut()
+        .find(|a| a.id == upgrade.id)
+    {
         existing.stacks += 1;
     } else {
         player_upgrades.acquired.push(AcquiredUpgrade {
@@ -90,17 +94,18 @@ pub fn apply_upgrade(
 
 pub fn apply_selected_upgrade(
     mut events: EventReader<UpgradeSelectedEvent>,
-    mut player_query: Query<
-        (&mut Health, &mut Arcanum, &mut PlayerUpgrades),
-        With<PlayerTag>,
-    >,
+    mut player_query: Query<(&mut Health, &mut Arcanum, &mut PlayerUpgrades), With<PlayerTag>>,
     mut modifiers: ResMut<PlayerModifiers>,
 ) {
     for event in events.read() {
-        if let Ok((mut health, mut arcanum, mut upgrades)) =
-            player_query.single_mut()
-        {
-            apply_upgrade(&event.upgrade, &mut health, &mut arcanum, &mut modifiers, &mut upgrades);
+        if let Ok((mut health, mut arcanum, mut upgrades)) = player_query.single_mut() {
+            apply_upgrade(
+                &event.upgrade,
+                &mut health,
+                &mut arcanum,
+                &mut modifiers,
+                &mut upgrades,
+            );
         }
     }
 }

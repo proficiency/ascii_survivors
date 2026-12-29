@@ -1,8 +1,8 @@
 use crate::{
     events::LevelUpEvent,
     objects::{Experience, GridPosition, MoveSpeed, PlayerTag, experience_for_level},
-    resources::*,
     plugins::world::cleanup::Despawn,
+    resources::*,
 };
 use bevy::prelude::*;
 

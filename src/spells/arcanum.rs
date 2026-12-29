@@ -73,6 +73,7 @@ impl Arcanum {
                             damage,
                             speed,
                             lifetime: 3.0,
+                            remainder: Vec2::ZERO,
                         },
                         Fireball,
                     ));
@@ -92,6 +93,7 @@ impl Arcanum {
                         damage,
                         speed,
                         lifetime: 3.0,
+                        remainder: Vec2::ZERO,
                     },));
                 }
                 Ok(())
@@ -143,7 +145,6 @@ pub fn spread_offsets(count: u32) -> Vec<IVec2> {
     (0..count as i32)
         .map(|i| {
             let offset = i - half;
-            println!("{}", IVec2::new(offset, offset.abs() % 2));
             IVec2::new(offset, offset.abs() % 2)
         })
         .collect()

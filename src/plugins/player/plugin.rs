@@ -1,14 +1,16 @@
 use bevy::prelude::*;
 
-use super::{level_up_system, player_movement};
 use super::spell_casting::mana_regen_system;
+use super::{level_up_system, player_movement};
 use crate::objects::{
     auto_cast, orb_movement, process_collisions, process_orb_collection, process_projectiles,
-    upgrade_orb_movement, process_upgrade_orb_collection,
+    process_upgrade_orb_collection, upgrade_orb_movement,
 };
 use crate::plugins::core::GameSet;
 use crate::plugins::enemy::{boss_ai, spawn_enemies};
-use crate::plugins::world::{portal_transition_system, spawn_portal_after_survival, update_scene_lock};
+use crate::plugins::world::{
+    portal_transition_system, spawn_portal_after_survival, update_scene_lock,
+};
 use crate::resources::GameState;
 
 pub struct PlayerMovementPlugin;

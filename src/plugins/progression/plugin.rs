@@ -4,8 +4,8 @@ use crate::{
     objects::{Health, PlayerTag},
     plugins::core::GameSet,
     plugins::world::{
-        despawn_portals, level_transition_system,
-        portal_spawn::spawn_portal_after_survival, setup_level_transition,
+        despawn_portals, level_transition_system, portal_spawn::spawn_portal_after_survival,
+        setup_level_transition,
     },
     resources::{GameState, SurvivalTimer},
 };

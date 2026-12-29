@@ -18,8 +18,8 @@ use crate::plugins::{
     ambient::AmbientPlugin, ascii_render::AsciiRenderPlugin, audio::AudioManagerPlugin,
     bootstrap::BootstrapPlugin, core::CorePlugin, enemy::EnemyPlugin, input::InputPlugin,
     interaction::InteractionPlugin, player::PlayerPlugin, progression::ProgressionPlugin,
-    rendering::RenderingPlugin, scene::ScenePlugin, spell::SpellPlugin,
-    upgrade::UpgradePlugin, world::WorldPlugin,
+    rendering::RenderingPlugin, scene::ScenePlugin, spell::SpellPlugin, upgrade::UpgradePlugin,
+    world::WorldPlugin,
 };
 use crate::scenes::GameScenesPlugin;
 use bevy::prelude::{App, Plugin};
