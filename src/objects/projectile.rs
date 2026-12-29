@@ -18,6 +18,7 @@ pub struct Projectile {
     pub damage: f32,
     pub speed: f32,
     pub lifetime: f32,
+    pub remainder: Vec2, // residual movement remainder between frames
 }
 
 #[derive(Component)]
@@ -41,7 +42,9 @@ pub fn auto_cast(
         && let Ok(player_pos) = player_query.single()
     {
         // auto_cast always fires 3 base projectiles, distributed across nearest targets
-        let target_count = (modifiers.get_total_projectiles(crate::spells::SpellType::MagicMissile) as usize).max(3);
+        let target_count = (modifiers.get_total_projectiles(crate::spells::SpellType::MagicMissile)
+            as usize)
+            .max(3);
         let targets = crate::plugins::player::spell_casting::find_nearest_targets(
             player_pos.world,
             &enemy_query,
@@ -64,6 +67,7 @@ pub fn auto_cast(
                 damage: 25.0,
                 speed: 85.0,
                 lifetime: 3.0,
+                remainder: Vec2::ZERO,
             },));
         }
 
@@ -112,7 +116,8 @@ pub fn process_projectiles(
                     .normalize_or_zero();
 
                 target_exists = true;
-                projectile.position += (direction * speed).as_ivec2();
+                let step: IVec2 = projectile.take_whole_cells(direction * speed);
+                projectile.position += step;
             }
             // we can't find an enemy, but are there any bosses?
             else if let Ok(target_boss) = boss_query.get(target_entity) {
@@ -123,7 +128,8 @@ pub fn process_projectiles(
                     .normalize_or_zero();
 
                 target_exists = true;
-                projectile.position += (direction * speed).as_ivec2();
+                let step: IVec2 = projectile.take_whole_cells(direction * speed);
+                projectile.position += step;
             }
 
             if projectile.target_last_position.is_some() {
@@ -132,9 +138,10 @@ pub fn process_projectiles(
                     .as_vec2()
                     .normalize_or_zero();
 
-                projectile.position += (direction * speed)
-                    .as_ivec2()
+                let step: IVec2 = projectile
+                    .take_whole_cells(direction * speed)
                     .clamp(IVec2::new(-1, -1), IVec2::new(1, 1));
+                projectile.position += step;
 
                 target_exists = projectile.position != last_position;
             }
@@ -206,7 +213,8 @@ pub fn process_fireballs(
                 continue;
             } else {
                 let move_vector = direction.normalize_or_zero() * speed;
-                fireball.position += move_vector.as_ivec2();
+                let step: IVec2 = fireball.take_whole_cells(move_vector);
+                fireball.position += step;
                 target_exists = true;
             }
         }
@@ -296,5 +304,15 @@ pub fn process_collisions(
                 }
             }
         }
+    }
+}
+
+impl Projectile {
+    // accumulates fractional/residual movement and returns the whole cells to move in each direction
+    fn take_whole_cells(&mut self, delta: Vec2) -> IVec2 {
+        self.remainder += delta;
+        let movement: IVec2 = self.remainder.as_ivec2();
+        self.remainder -= movement.as_vec2();
+        movement
     }
 }
