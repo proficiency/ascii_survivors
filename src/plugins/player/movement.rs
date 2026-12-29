@@ -1,8 +1,8 @@
 use crate::{
     events::*,
     maps::Map,
-    resources::AsciiGrid,
     objects::{GridPosition, PlayerTag},
+    resources::AsciiGrid,
     resources::{CameraOffset, SceneLock},
 };
 use bevy::prelude::*;
@@ -33,7 +33,12 @@ pub fn player_movement(
             let world_delta = IVec2::new(clamped_direction.x, -clamped_direction.y);
 
             let (tile_pos, world_pos) = if scene_lock.0 {
-                let new_pos = position.tile + clamped_direction;
+                // TODO: hack for changing levels
+                let current_tile: IVec2 = IVec2::new(
+                    position.world.x - camera_offset.0.x,
+                    size.y as i32 - 1 - (position.world.y - camera_offset.0.y),
+                );
+                let new_pos = current_tile + clamped_direction;
 
                 // desired world position to occupy
                 let wish_move =

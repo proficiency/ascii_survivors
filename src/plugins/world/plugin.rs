@@ -6,8 +6,7 @@ use crate::{
     plugins::core::GameSet,
     plugins::enemy::{spawn_bosses, spawn_enemies},
     plugins::world::{
-        cleanup::despawn_entities,
-        portal_spawn::spawn_portal_after_survival,
+        cleanup::despawn_entities, portal_spawn::spawn_portal_after_survival,
         portal_transition::render_portal_transition, shop_npc_spawn::spawn_shop_npcs_on_rest_level,
     },
     resources::{AsciiGrid, CameraOffset, CinematicCamera, GameState, Level},
@@ -22,11 +21,7 @@ impl Plugin for SpawnPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             OnEnter(GameState::Game),
-            (
-                spawn_player,
-                maps::map::load_map_system,
-            )
-                .chain(),
+            (spawn_player, maps::map::load_map_system).chain(),
         )
         .add_systems(
             Update,
@@ -70,10 +65,8 @@ fn spawn_player(
     mut level_changed_events: EventWriter<crate::events::LevelChangedEvent>,
 ) {
     if player_query.is_empty() {
-        let screen_center = IVec2::new(
-            (grid.grid_size.x / 2) as i32,
-            (grid.grid_size.y / 2) as i32,
-        );
+        let screen_center =
+            IVec2::new((grid.grid_size.x / 2) as i32, (grid.grid_size.y / 2) as i32);
         let world_pos = IVec2::new(40, 25);
         let initial_offset = (world_pos - screen_center).as_vec2();
         cinematic.current_offset = initial_offset;
@@ -125,12 +118,8 @@ pub fn setup_level_transition(
     }
 
     // reposition the player and camera
-    let screen_center = IVec2::new(
-        (grid.grid_size.x / 2) as i32,
-        (grid.grid_size.y / 2) as i32,
-    );
     if let Ok(mut player) = player_query.single_mut() {
-        player.tile = screen_center;
+        player.tile = IVec2::new(40, grid.grid_size.y as i32 - 1 - 25);
         player.world = IVec2::new(40, 25);
     }
     camera_offset.0 = IVec2::default();
