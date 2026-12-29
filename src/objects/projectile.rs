@@ -65,7 +65,7 @@ pub fn auto_cast(
                 target: Some(target),
                 target_last_position: None,
                 damage: 25.0,
-                speed: 85.0,
+                speed: 35.0,
                 lifetime: 3.0,
                 remainder: Vec2::ZERO,
             },));

@@ -61,7 +61,7 @@ impl Arcanum {
         match spell_type {
             SpellType::Fireball => {
                 let damage = modifiers.get_damage(spell_type, 25.0);
-                let speed = modifiers.get_speed(spell_type, 150.0);
+                let speed = modifiers.get_speed(spell_type, 45.0);
 
                 for (i, offset) in offsets.iter().enumerate() {
                     let target = targets[i % targets.len()];
