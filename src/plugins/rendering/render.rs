@@ -298,5 +298,118 @@ fn draw_hud(
         draw_survival_timer(&mut frame, survival_timer.0.elapsed_secs(), &ruleset);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::spells::{
+        ActiveArea, AreaStyle, GroundEffect, Projectile, Propagation, SpellId, SpellPresentation,
+    };
+
+    const SIZE: UVec2 = UVec2::new(60, 40);
+
+    fn render_app() -> App {
+        let mut app = App::new();
+        app.insert_resource(AsciiFrame::new(SIZE))
+            .init_resource::<CameraOffset>()
+            .init_resource::<SurvivalTimer>()
+            .init_resource::<Ruleset>()
+            .init_resource::<Level>()
+            .add_systems(Update, scene_draw_systems());
+        app
+    }
+
+    fn character_at(app: &App, position: IVec2) -> char {
+        let screen = world_to_screen(position, SIZE);
+        let frame = app.world().resource::<AsciiFrame>();
+        frame
+            .cell_at(screen.x as u32, screen.y as u32)
+            .expect("position should be on screen")
+            .ch
+    }
+
+    fn projectile(position: IVec2) -> (Projectile, SpellPresentation) {
+        let projectile = Projectile {
+            position: position.as_vec2(),
+            speed: 0.0,
+            lifetime: Timer::default(),
+            target: Entity::PLACEHOLDER,
+            destination: position,
+            on_hit: vec![],
+            on_impact: vec![],
+            propagation: Propagation {
+                chains: 0,
+                chain_range: 0.0,
+            },
+            already_hit: vec![],
+        };
+        (projectile, SpellId::MagicMissile.definition().presentation)
+    }
+
+    #[test]
+    fn later_layers_cover_earlier_ones() {
+        let mut app = render_app();
+        let cells: [IVec2; 5] = std::array::from_fn(|i| IVec2::new(10 + i as i32 * 5, 20));
+
+        // spawned top layer first, so spawn order can't produce the right result
+        let world = app.world_mut();
+        world.spawn(Portal::new(cells[4]));
+        world.spawn(PlayerBundle::at_screen(cells[3], cells[3]));
+        world.spawn_batch(
+            cells[2..]
+                .iter()
+                .map(|cell| projectile(*cell))
+                .collect::<Vec<_>>(),
+        );
+        world.spawn_batch(
+            cells[1..]
+                .iter()
+                .map(|cell| Enemy::new(*cell))
+                .collect::<Vec<_>>(),
+        );
+        world.spawn_batch(cells.map(|cell| Orb::new(cell, 1)));
+        app.update();
+
+        assert_eq!(
+            cells.map(|cell| character_at(&app, cell)),
+            ['o', 'd', '*', '@', 'P']
+        );
+    }
+
+    #[test]
+    fn hud_covers_the_world() {
+        let mut app = render_app();
+        let health_label = IVec2::new(0, 2);
+        app.world_mut()
+            .spawn(PlayerBundle::at_screen(IVec2::splat(20), IVec2::splat(20)));
+        app.world_mut().spawn(Enemy::new(health_label));
+        app.update();
+
+        assert_eq!(character_at(&app, health_label), 'H');
+    }
+
+    #[test]
+    fn explosions_never_hide_enemies() {
+        for style in [AreaStyle::Ring, AreaStyle::Glow] {
+            let mut app = render_app();
+            let center = IVec2::splat(20);
+            let beside = center + IVec2::X;
+            let GroundEffect::SpawnArea(mut area) =
+                SpellId::Fireball.definition().on_impact.remove(0);
+            area.style = style;
+            app.world_mut().spawn(ActiveArea::new(center, area));
+            app.world_mut()
+                .spawn_batch([Enemy::new(center), Enemy::new(beside)]);
+            app.world_mut().spawn(Orb::new(center - IVec2::X, 1));
+            app.update();
+
+            assert_eq!(character_at(&app, center), 'd');
+            assert_eq!(character_at(&app, beside), 'd');
+            let screen = world_to_screen(center, SIZE);
+            let frame = app.world().resource::<AsciiFrame>();
+            let background = frame.cell_at(screen.x as u32, screen.y as u32).unwrap().bg;
+            // only the glow changes the background, and it shows behind the enemy
+            assert_eq!(background != Color::BLACK, style == AreaStyle::Glow);
+        }
     }
 }

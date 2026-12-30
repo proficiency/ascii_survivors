@@ -141,3 +141,21 @@ fn game_over_input_system(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn game_over_clears_bosses() {
+        let mut app = App::new();
+        app.add_systems(Update, despawn_all_entities);
+        app.world_mut()
+            .spawn(Boss::new(IVec2::ZERO, BossType::Snake));
+        app.update();
+        assert_eq!(
+            app.world_mut().query::<&Boss>().iter(app.world()).count(),
+            0
+        );
+    }
+}

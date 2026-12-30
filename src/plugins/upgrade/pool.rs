@@ -340,3 +340,86 @@ fn build_upgrade_pool() -> Vec<Upgrade> {
         },
     ]
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::spells::SpellForm;
+
+    fn eligible_ids(player_upgrades: &PlayerUpgrades, spells: &[SpellId]) -> Vec<&'static str> {
+        let mut arcanum = Arcanum::default();
+        for spell in spells {
+            arcanum.learn_spell(*spell);
+        }
+        build_upgrade_pool()
+            .iter()
+            .filter(|upgrade| is_eligible(upgrade, player_upgrades, &arcanum))
+            .map(|upgrade| upgrade.id)
+            .collect()
+    }
+
+    #[test]
+    fn every_upgrade_can_be_offered() {
+        let start = eligible_ids(
+            &PlayerUpgrades::default(),
+            &[SpellId::Fireball, SpellId::MagicMissile],
+        );
+        assert!(start.contains(&"learn_chain_lightning"));
+        assert!(!start.contains(&"chain_lightning_chains"));
+
+        // knowing every spell only rules out learning one
+        let all = eligible_ids(
+            &PlayerUpgrades::default(),
+            &[
+                SpellId::Fireball,
+                SpellId::MagicMissile,
+                SpellId::ChainLightning,
+            ],
+        );
+        assert!(!all.contains(&"learn_chain_lightning"));
+        assert_eq!(all.len(), build_upgrade_pool().len() - 1);
+    }
+
+    #[test]
+    fn arcane_battery_adds_a_magic_missile() {
+        let mut pool = build_upgrade_pool();
+        pool.retain(|upgrade| upgrade.id == "extra_magicmissile");
+        let player_upgrades = PlayerUpgrades {
+            acquired: vec![AcquiredUpgrade {
+                upgrade: pool.remove(0),
+                stacks: 1,
+            }],
+        };
+        let modifiers = player_upgrades.spell_modifiers();
+        let count = |spell: SpellId| match spell.definition().resolve(&modifiers).form {
+            SpellForm::Projectile { count, .. } => count,
+            SpellForm::Direct { .. } => 0,
+        };
+        assert_eq!(count(SpellId::MagicMissile), 4);
+        assert_eq!(count(SpellId::Fireball), 1);
+    }
+
+    #[test]
+    fn upgrades_for_unknown_spells_are_not_offered() {
+        let ids = eligible_ids(&PlayerUpgrades::default(), &[SpellId::Fireball]);
+        assert!(ids.contains(&"fireball_dmg_2"));
+        assert!(ids.contains(&"all_dmg"));
+        assert!(!ids.contains(&"missile_dmg_2"));
+        assert!(!ids.contains(&"extra_magicmissile"));
+
+        // only upgrades that don't affect spells are left
+        let ids = eligible_ids(&PlayerUpgrades::default(), &[]);
+        assert!(ids.contains(&"health_1"));
+        assert!(!ids.contains(&"all_dmg"));
+    }
+
+    #[test]
+    fn maxed_upgrades_are_not_offered() {
+        let upgrade = build_upgrade_pool().remove(0);
+        let (id, stacks) = (upgrade.id, upgrade.max_stacks);
+        let player_upgrades = PlayerUpgrades {
+            acquired: vec![AcquiredUpgrade { upgrade, stacks }],
+        };
+        assert!(!eligible_ids(&player_upgrades, &[SpellId::Fireball]).contains(&id));
+    }
+}
