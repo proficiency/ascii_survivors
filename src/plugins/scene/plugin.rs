@@ -95,6 +95,7 @@ fn despawn_all_entities(
     player_query: Query<Entity, With<PlayerTag>>,
     enemy_query: Query<Entity, With<Enemy>>,
     projectile_query: Query<Entity, With<Projectile>>,
+    boss_query: Query<Entity, With<Boss>>,
     orb_query: Query<Entity, With<Orb>>,
     upgrade_orb_query: Query<Entity, With<UpgradeOrb>>,
 ) {
@@ -105,6 +106,9 @@ fn despawn_all_entities(
         commands.entity(entity).despawn();
     }
     for entity in projectile_query.iter() {
+    for entity in boss_query.iter() {
+        commands.entity(entity).despawn();
+    }
         commands.entity(entity).despawn();
     }
     for entity in orb_query.iter() {
