@@ -7,7 +7,7 @@ use crate::objects::{GridPosition, PlayerTag};
 use crate::resources::{AsciiFrame, AsciiGrid, CinematicCamera};
 use crate::resources::{CameraOffset, SceneLock};
 
-const DEFAULT_CELL_SIZE: Vec2 = Vec2::new(16.0, 16.0);
+const DEFAULT_CELL_SIZE: Vec2 = Vec2::new(14.0, 14.0);
 
 pub struct AsciiRenderPlugin;
 
@@ -160,8 +160,6 @@ fn render_ascii_canvas(
     let grid_size = frame.size;
     let width = canvas.pixel_size.x as usize;
     let height = canvas.pixel_size.y as usize;
-    let scale_x = (cell_size.x / 8).max(1);
-    let scale_y = (cell_size.y / 8).max(1);
 
     if data.len() != width * height * 4 {
         return;
@@ -190,9 +188,7 @@ fn render_ascii_canvas(
         fill_cell(data, width, base_x, base_y, cell_size, cell.bg);
 
         if cell.ch != ' ' {
-            draw_glyph(
-                data, width, base_x, base_y, scale_x, scale_y, cell.ch, cell.fg,
-            );
+            draw_glyph(data, width, base_x, base_y, cell_size, cell.ch, cell.fg);
         }
     }
 }
@@ -346,8 +342,7 @@ fn draw_glyph(
     width: usize,
     base_x: u32,
     base_y: u32,
-    scale_x: u32,
-    scale_y: u32,
+    cell_size: UVec2,
     ch: char,
     color: Color,
 ) {
@@ -358,24 +353,16 @@ fn draw_glyph(
     let b = (srgb.blue.clamp(0.0, 1.0) * 255.0) as u8;
     let a = (srgb.alpha.clamp(0.0, 1.0) * 255.0) as u8;
 
-    for (row, bits) in glyph.iter().enumerate() {
-        for col in 0..8 {
+    // nearest neighbor sample of the 8x8 bitmap, any cell size works(not just multiples of 8)
+    for py in 0..cell_size.y {
+        let bits = glyph[(py * 8 / cell_size.y) as usize];
+        for px in 0..cell_size.x {
+            let col = px * 8 / cell_size.x;
             if (bits >> (7 - col)) & 1 == 0 {
                 continue;
             }
-            let px = base_x + (col as u32 * scale_x);
-            let py = base_y + (row as u32 * scale_y);
-            for dy in 0..scale_y {
-                let row_index = (py + dy) as usize;
-                let start = (row_index * width + px as usize) * 4;
-                let end = start + scale_x as usize * 4;
-                for chunk in data[start..end].chunks_exact_mut(4) {
-                    chunk[0] = r;
-                    chunk[1] = g;
-                    chunk[2] = b;
-                    chunk[3] = a;
-                }
-            }
+            let start = (((base_y + py) as usize) * width + (base_x + px) as usize) * 4;
+            data[start..start + 4].copy_from_slice(&[r, g, b, a]);
         }
     }
 }
