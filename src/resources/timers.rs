@@ -10,15 +10,6 @@ impl Default for EnemySpawnTimer {
 }
 
 #[derive(Resource)]
-pub struct ProjectileCooldownTimer(pub Timer);
-
-impl Default for ProjectileCooldownTimer {
-    fn default() -> Self {
-        Self(Timer::from_seconds(2.0, TimerMode::Once))
-    }
-}
-
-#[derive(Resource)]
 pub struct PlayerMovementTimer(pub Timer);
 
 impl Default for PlayerMovementTimer {

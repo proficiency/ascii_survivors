@@ -4,7 +4,7 @@ use crate::{
     effects::update_status_effect,
     plugins::core::GameSet,
     plugins::interaction::render_message_system,
-    plugins::rendering::{render_system, update_lighting_overlay},
+    plugins::rendering::{SceneDrawSet, scene_draw_systems, update_lighting_overlay},
     plugins::world::render_portal_transition,
     resources::GameState,
 };
@@ -16,7 +16,7 @@ impl Plugin for RenderingPlugin {
         app.add_systems(
             Update,
             (
-                render_system,
+                scene_draw_systems(),
                 render_message_system,
                 render_portal_transition,
             )
@@ -28,7 +28,7 @@ impl Plugin for RenderingPlugin {
         .add_systems(
             Update,
             update_lighting_overlay
-                .after(render_system)
+                .after(SceneDrawSet)
                 .run_if(in_state(GameState::Game))
                 .in_set(GameSet::Rendering),
         );

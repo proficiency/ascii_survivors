@@ -53,6 +53,7 @@ pub fn player_movement(
                 (center, wish_move)
             };
 
+            // note: what if the player is currently on a non-walkable tile?
             if map.is_walkable(world_pos.x, world_pos.y) {
                 position.tile = tile_pos;
                 position.world = world_pos;

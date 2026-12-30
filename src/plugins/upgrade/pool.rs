@@ -1,12 +1,12 @@
 use bevy::prelude::*;
 use rand::RngExt;
 
-use crate::spells::SpellType;
+use crate::spells::{Arcanum, SpellChange, SpellId, SpellModifier};
 use crate::upgrades::*;
 
 #[derive(Resource)]
 pub struct UpgradePool {
-    pub definitions: Vec<UpgradeDefinition>,
+    pub definitions: Vec<Upgrade>,
 }
 
 impl Default for UpgradePool {
@@ -20,19 +20,15 @@ impl Default for UpgradePool {
 pub fn select_random_upgrades(
     pool: &UpgradePool,
     player_upgrades: &PlayerUpgrades,
+    arcanum: &Arcanum,
     count: usize,
-) -> Vec<UpgradeDefinition> {
+) -> Vec<Upgrade> {
     let mut rng = rand::rng();
 
-    let eligible: Vec<&UpgradeDefinition> = pool
+    let eligible: Vec<&Upgrade> = pool
         .definitions
         .iter()
-        .filter(|def| {
-            if def.max_stacks > 0 && player_upgrades.stack_count(def.id) >= def.max_stacks {
-                return false;
-            }
-            true
-        })
+        .filter(|upgrade| is_eligible(upgrade, player_upgrades, arcanum))
         .collect();
 
     if eligible.is_empty() {
@@ -48,7 +44,7 @@ pub fn select_random_upgrades(
     let mut used_ids: Vec<&str> = Vec::new();
 
     for _ in 0..count {
-        let available: Vec<&&UpgradeDefinition> = eligible
+        let available: Vec<&&Upgrade> = eligible
             .iter()
             .filter(|d| !used_ids.contains(&d.id))
             .collect();
@@ -73,8 +69,29 @@ pub fn select_random_upgrades(
     selected
 }
 
+fn is_eligible(upgrade: &Upgrade, player_upgrades: &PlayerUpgrades, arcanum: &Arcanum) -> bool {
+    // zero means unlimited stacks
+    if upgrade.max_stacks > 0 && player_upgrades.stack_count(upgrade.id) >= upgrade.max_stacks {
+        return false;
+    }
+
+    // skip upgrades that no known spell can use
+    upgrade.effects.iter().all(|effect| match effect {
+        UpgradeEffect::ModifySpell(modifier) => arcanum
+            .known_spells
+            .iter()
+            .any(|known| modifier.is_usable_by(&known.definition)),
+        UpgradeEffect::LearnSpell(spell) => !arcanum.knows(*spell),
+        _ => true,
+    })
+}
+
+fn modify_spell(spell: Option<SpellId>, change: SpellChange) -> UpgradeEffect {
+    UpgradeEffect::ModifySpell(SpellModifier { spell, change })
+}
+
 #[rustfmt::skip]
-fn build_upgrade_pool() -> Vec<UpgradeDefinition> {
+fn build_upgrade_pool() -> Vec<Upgrade> {
     // we could choose to derive the weight directly from the rarity, but it'd be nice to have uniquely rare upgrades
     const COMMON_WEIGHT: f32 = 12.0;
     const UNCOMMON_WEIGHT: f32 = 6.0;
@@ -83,61 +100,49 @@ fn build_upgrade_pool() -> Vec<UpgradeDefinition> {
 
     vec![
         // tiered upgrades
-        UpgradeDefinition {
+        Upgrade {
             id: "fireball_dmg_2",
             name: "Fireball II",
             description: "+25% Fireball Damage",
 
             rarity: UpgradeRarity::Uncommon,
-            effects: vec![UpgradeEffect::SpellDamageMultiplier {
-                spell: Some(SpellType::Fireball),
-                multiplier: 1.25,
-            }],
+            effects: vec![modify_spell(Some(SpellId::Fireball), SpellChange::DamageMultiplier(1.25))],
             weight: UNCOMMON_WEIGHT,
             max_stacks: 1,
         },
-        UpgradeDefinition {
+        Upgrade {
             id: "fireball_dmg_3",
             name: "Fireball III",
             description: "+30% Fireball Damage",
 
             rarity: UpgradeRarity::Rare,
-            effects: vec![UpgradeEffect::SpellDamageMultiplier {
-                spell: Some(SpellType::Fireball),
-                multiplier: 1.30,
-            }],
+            effects: vec![modify_spell(Some(SpellId::Fireball), SpellChange::DamageMultiplier(1.30))],
             weight: RARE_WEIGHT,
             max_stacks: 1,
         },
 
-        UpgradeDefinition {
+        Upgrade {
             id: "missile_dmg_2",
             name: "Magic Missile II",
             description: "+25% Magic Missile Damage",
 
             rarity: UpgradeRarity::Uncommon,
-            effects: vec![UpgradeEffect::SpellDamageMultiplier {
-                spell: Some(SpellType::MagicMissile),
-                multiplier: 1.25,
-            }],
+            effects: vec![modify_spell(Some(SpellId::MagicMissile), SpellChange::DamageMultiplier(1.25))],
             weight: UNCOMMON_WEIGHT,
             max_stacks: 1,
         },
-        UpgradeDefinition {
+        Upgrade {
             id: "missile_dmg_3",
             name: "Magic Missile III",
             description: "+30% Magic Missile Damage",
 
             rarity: UpgradeRarity::Rare,
-            effects: vec![UpgradeEffect::SpellDamageMultiplier {
-                spell: Some(SpellType::MagicMissile),
-                multiplier: 1.30,
-            }],
+            effects: vec![modify_spell(Some(SpellId::MagicMissile), SpellChange::DamageMultiplier(1.30))],
             weight: RARE_WEIGHT,
             max_stacks: 1,
         },
 
-        UpgradeDefinition {
+        Upgrade {
             id: "health_1",
             name: "Vitality I",
             description: "+10 Max Health",
@@ -147,7 +152,7 @@ fn build_upgrade_pool() -> Vec<UpgradeDefinition> {
             weight: COMMON_WEIGHT,
             max_stacks: 5,
         },
-        UpgradeDefinition {
+        Upgrade {
             id: "health_2",
             name: "Vitality II",
             description: "+30 Max Health",
@@ -158,7 +163,7 @@ fn build_upgrade_pool() -> Vec<UpgradeDefinition> {
             max_stacks: 3,
         },
 
-        UpgradeDefinition {
+        Upgrade {
             id: "mana_1",
             name: "Intelligence I",
             description: "+15 Max Mana",
@@ -168,7 +173,7 @@ fn build_upgrade_pool() -> Vec<UpgradeDefinition> {
             weight: COMMON_WEIGHT,
             max_stacks: 5,
         },
-        UpgradeDefinition {
+        Upgrade {
             id: "mana_2",
             name: "Intelligence II",
             description: "+30 Max Mana",
@@ -179,7 +184,7 @@ fn build_upgrade_pool() -> Vec<UpgradeDefinition> {
             max_stacks: 5,
         },
 
-        UpgradeDefinition {
+        Upgrade {
             id: "mana_regen_1",
             name: "Mana Flow I",
             description: "+50 Mana Regen",
@@ -189,7 +194,7 @@ fn build_upgrade_pool() -> Vec<UpgradeDefinition> {
             weight: COMMON_WEIGHT,
             max_stacks: 5,
         },
-        UpgradeDefinition {
+        Upgrade {
             id: "mana_regen_2",
             name: "Mana Flow II",
             description: "+100 Mana Regen",
@@ -200,126 +205,134 @@ fn build_upgrade_pool() -> Vec<UpgradeDefinition> {
             max_stacks: 3,
         },
 
-        UpgradeDefinition {
+        Upgrade {
             id: "mana_cost_1",
             name: "Discipline I",
             description: "-15% Mana Cost",
 
             rarity: UpgradeRarity::Uncommon,
-            effects: vec![UpgradeEffect::SpellManaCostMultiplier {
-                spell: None,
-                multiplier: 0.85,
-            }],
+            effects: vec![modify_spell(None, SpellChange::ManaCostMultiplier(0.85))],
             weight: UNCOMMON_WEIGHT,
             max_stacks: 4,
         },
-        UpgradeDefinition {
+        Upgrade {
             id: "mana_cost_2",
             name: "Discipline II",
             description: "-35% Mana Cost",
 
             rarity: UpgradeRarity::Rare,
-            effects: vec![UpgradeEffect::SpellManaCostMultiplier {
-                spell: None,
-                multiplier: 0.65,
-            }],
+            effects: vec![modify_spell(None, SpellChange::ManaCostMultiplier(0.65))],
             weight: RARE_WEIGHT,
             max_stacks: 2,
         },
 
         // single-tier upgrades
-        UpgradeDefinition {
+        Upgrade {
             id: "all_dmg",
             name: "Arcane Insight",
             description: "+15% All Spell Damage",
 
             rarity: UpgradeRarity::Uncommon,
-            effects: vec![UpgradeEffect::SpellDamageMultiplier {
-                spell: None,
-                multiplier: 1.15,
-            }],
+            effects: vec![modify_spell(None, SpellChange::DamageMultiplier(1.15))],
             weight: UNCOMMON_WEIGHT,
             max_stacks: 5,
         },
 
-        UpgradeDefinition {
+        Upgrade {
             id: "spell_speed",
             name: "Quickcast",
             description: "+20% All Spell Speed",
 
             rarity: UpgradeRarity::Uncommon,
-            effects: vec![UpgradeEffect::SpellSpeedMultiplier {
-                spell: None,
-                multiplier: 1.2,
-            }],
+            effects: vec![modify_spell(None, SpellChange::SpeedMultiplier(1.2))],
             weight: UNCOMMON_WEIGHT,
             max_stacks: 4,
         },
 
-        UpgradeDefinition {
+        Upgrade {
             id: "rapid_fire",
             name: "Arcane Mastery",
             description: "-20% Cast Cooldown",
 
             rarity: UpgradeRarity::Uncommon,
-            effects: vec![UpgradeEffect::CastCooldownMultiplier(0.8)],
+            effects: vec![modify_spell(None, SpellChange::CooldownMultiplier(0.8))],
             weight: RARE_WEIGHT,
             max_stacks: 4,
         },
 
-        UpgradeDefinition {
+        Upgrade {
             id: "extra_proj",
             name: "Multicast",
             description: "+1 Extra Projectile",
 
             rarity: UpgradeRarity::Rare,
-            effects: vec![UpgradeEffect::ExtraProjectiles {
-                spell: None,
-                count: 1,
-            }],
+            effects: vec![modify_spell(None, SpellChange::ExtraProjectiles(1))],
             weight: RARE_WEIGHT,
             max_stacks: 3,
         },
 
-        UpgradeDefinition {
+        Upgrade {
             id: "extra_fireball",
             name: "Evocation",
             description: "+1 Extra Fireball",
 
             rarity: UpgradeRarity::Rare,
-            effects: vec![UpgradeEffect::ExtraProjectiles {
-                spell: Some(SpellType::Fireball),
-                count: 1,
-            }],
+            effects: vec![modify_spell(Some(SpellId::Fireball), SpellChange::ExtraProjectiles(1))],
             weight: RARE_WEIGHT,
             max_stacks: 2,
         },
 
-        UpgradeDefinition {
+        Upgrade {
             id: "extra_magicmissile",
             name: "Arcane Battery",
             description: "+1 Extra Magic Missile",
 
             rarity: UpgradeRarity::Rare,
-            effects: vec![UpgradeEffect::ExtraProjectiles {
-                spell: Some(SpellType::MagicMissile),
-                count: 1,
-            }],
+            effects: vec![modify_spell(Some(SpellId::MagicMissile), SpellChange::ExtraProjectiles(1))],
             weight: RARE_WEIGHT,
             max_stacks: 2,
         },
 
-        UpgradeDefinition {
+        // chaining
+        Upgrade {
+            id: "learn_chain_lightning",
+            name: "Chain Lightning",
+            description: "Learn Chain Lightning",
+
+            rarity: UpgradeRarity::Rare,
+            effects: vec![UpgradeEffect::LearnSpell(SpellId::ChainLightning)],
+            weight: RARE_WEIGHT,
+            max_stacks: 1,
+        },
+        Upgrade {
+            id: "chain_lightning_chains",
+            name: "Conduction",
+            description: "+1 Chain Lightning Target",
+
+            rarity: UpgradeRarity::Uncommon,
+            effects: vec![modify_spell(Some(SpellId::ChainLightning), SpellChange::ExtraChains(1))],
+            weight: UNCOMMON_WEIGHT,
+            max_stacks: 3,
+        },
+        Upgrade {
+            id: "fireball_chains",
+            name: "Wildfire",
+            description: "Fireball Chains to +1 Target",
+
+            rarity: UpgradeRarity::Rare,
+            effects: vec![modify_spell(Some(SpellId::Fireball), SpellChange::ExtraChains(1))],
+            weight: RARE_WEIGHT,
+            max_stacks: 2,
+        },
+
+        Upgrade {
             id: "glass_cannon",
             name: "Glass Cannon",
             description: "+50% Outgoing Damage, +25% Incoming Damage",
 
             rarity: UpgradeRarity::Rare,
             effects: vec![
-                UpgradeEffect::SpellDamageMultiplier {
-                    spell: None,
-                    multiplier: 1.5,
-                },
+                modify_spell(None, SpellChange::DamageMultiplier(1.5)),
                 UpgradeEffect::IncomingDamageMultiplier(1.25),
             ],
             weight: RARE_WEIGHT,

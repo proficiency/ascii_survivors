@@ -4,6 +4,7 @@ use crate::{
     plugins::audio::{AudioChannelType, AudioCommand},
     plugins::core::GameSet,
     resources::*,
+    spells::SpellEntity,
 };
 use bevy::prelude::*;
 
@@ -94,8 +95,8 @@ fn despawn_all_entities(
     mut commands: Commands,
     player_query: Query<Entity, With<PlayerTag>>,
     enemy_query: Query<Entity, With<Enemy>>,
-    projectile_query: Query<Entity, With<Projectile>>,
     boss_query: Query<Entity, With<Boss>>,
+    spell_query: Query<Entity, With<SpellEntity>>,
     orb_query: Query<Entity, With<Orb>>,
     upgrade_orb_query: Query<Entity, With<UpgradeOrb>>,
 ) {
@@ -105,10 +106,10 @@ fn despawn_all_entities(
     for entity in enemy_query.iter() {
         commands.entity(entity).despawn();
     }
-    for entity in projectile_query.iter() {
     for entity in boss_query.iter() {
         commands.entity(entity).despawn();
     }
+    for entity in spell_query.iter() {
         commands.entity(entity).despawn();
     }
     for entity in orb_query.iter() {

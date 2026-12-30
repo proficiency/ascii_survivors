@@ -84,7 +84,7 @@ impl PlayerBundle {
             health: Health::new(100.0),
             move_speed: MoveSpeed::default(),
             experience: Experience::new(1),
-            arcanum: Arcanum::new(),
+            arcanum: Arcanum::default(),
             ..Default::default()
         };
 
