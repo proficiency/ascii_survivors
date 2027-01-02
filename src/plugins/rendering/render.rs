@@ -1,7 +1,37 @@
-use crate::{effects::StatusEffect, maps::*, objects::*, resources::*, spells::Arcanum};
-use bevy::prelude::*;
+use crate::{
+    effects::StatusEffect,
+    maps::*,
+    objects::*,
+    plugins::spell::render::{draw_bolts, draw_projectiles, draw_spell_areas},
+    resources::*,
+    spells::Arcanum,
+};
+use bevy::{
+    ecs::{schedule::ScheduleConfigs, system::ScheduleSystem},
+    prelude::*,
+};
 
-fn world_to_screen(world_position: IVec2, terminal_size: UVec2) -> IVec2 {
+// contains every system that draws the game world and hud to the frame
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct SceneDrawSet;
+
+pub fn scene_draw_systems() -> ScheduleConfigs<ScheduleSystem> {
+    (
+        draw_background,
+        draw_pickups,
+        draw_spell_areas,
+        draw_enemies,
+        draw_bolts,
+        draw_projectiles,
+        draw_player,
+        draw_world_objects,
+        draw_hud,
+    )
+        .chain()
+        .in_set(SceneDrawSet)
+}
+
+pub fn world_to_screen(world_position: IVec2, terminal_size: UVec2) -> IVec2 {
     IVec2::new(
         world_position.x,
         terminal_size[1] as i32 - 1 - world_position.y,
@@ -72,54 +102,6 @@ pub fn draw_survival_timer(frame: &mut AsciiFrame, seconds_survived: f32, rulese
     );
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn render_system(
-    player_query: Query<
-        (
-            &GridPosition,
-            &Health,
-            &Experience,
-            &Arcanum,
-            Option<&StatusEffect>,
-        ),
-        With<PlayerTag>,
-    >,
-    enemy_query: Query<&Enemy>,
-    boss_query: Query<&Boss>,
-    projectile_query: Query<(&Projectile, Option<&Fireball>)>,
-    orb_query: Query<&Orb>,
-    upgrade_orb_query: Query<&UpgradeOrb>,
-    portal_query: Query<&Portal>,
-    campfire_query: Query<&Campfire>,
-    ember_query: Query<&Ember>,
-    shop_npc_query: Query<&ShopNpc>,
-    mut frame: ResMut<AsciiFrame>,
-    camera_offset: Res<CameraOffset>,
-    survival_timer: Res<SurvivalTimer>,
-    ruleset: Res<Ruleset>,
-    level: Res<Level>,
-    map: Option<Res<Map>>,
-) {
-    draw_scene(
-        player_query,
-        enemy_query,
-        boss_query,
-        projectile_query,
-        orb_query,
-        upgrade_orb_query,
-        portal_query,
-        campfire_query,
-        ember_query,
-        shop_npc_query,
-        &mut frame,
-        camera_offset,
-        survival_timer.0.elapsed_secs(),
-        &ruleset,
-        level,
-        map,
-    );
-}
-
 fn draw_map(frame: &mut AsciiFrame, map: &Map, camera_offset: IVec2, terminal_size: UVec2) {
     for x in 0..map.width {
         for y in 0..map.height {
@@ -141,185 +123,128 @@ fn draw_map(frame: &mut AsciiFrame, map: &Map, camera_offset: IVec2, terminal_si
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-#[allow(clippy::too_many_arguments)]
-pub fn draw_scene(
-    player_query: Query<
-        (
-            &GridPosition,
-            &Health,
-            &Experience,
-            &Arcanum,
-            Option<&StatusEffect>,
-        ),
-        With<PlayerTag>,
-    >,
-    enemy_query: Query<&Enemy>,
-    boss_query: Query<&Boss>,
-    projectile_query: Query<(&Projectile, Option<&Fireball>)>,
+pub fn draw_glyph(
+    frame: &mut AsciiFrame,
+    camera_offset: &CameraOffset,
+    position: IVec2,
+    character: char,
+    color: Color,
+) {
+    let draw_position = world_to_screen(position - camera_offset.0, frame.size);
+    frame.put_char(draw_position, character, color, Color::NONE);
+}
+
+fn draw_background(
+    mut frame: ResMut<AsciiFrame>,
+    camera_offset: Res<CameraOffset>,
+    map: Option<Res<Map>>,
+) {
+    frame.clear();
+
+    if let Some(map) = map {
+        let terminal_size = frame.size;
+        draw_map(&mut frame, &map, camera_offset.0, terminal_size);
+    }
+}
+
+fn draw_pickups(
+    mut frame: ResMut<AsciiFrame>,
+    camera_offset: Res<CameraOffset>,
     orb_query: Query<&Orb>,
     upgrade_orb_query: Query<&UpgradeOrb>,
+) {
+    for orb in orb_query.iter() {
+        let color = Color::linear_rgb(0.8, 0.2, 0.8);
+        draw_glyph(&mut frame, &camera_offset, orb.position, 'o', color);
+    }
+
+    for orb in upgrade_orb_query.iter() {
+        let color = Color::linear_rgb(1.0, 0.85, 0.0);
+        draw_glyph(&mut frame, &camera_offset, orb.position, 'O', color);
+    }
+}
+
+fn draw_enemies(
+    mut frame: ResMut<AsciiFrame>,
+    camera_offset: Res<CameraOffset>,
+    enemy_query: Query<&Enemy>,
+    boss_query: Query<&Boss>,
+) {
+    for enemy in enemy_query.iter() {
+        let color = Color::linear_rgb(1.0, 1.0, 1.0);
+        draw_glyph(&mut frame, &camera_offset, enemy.position, 'd', color);
+    }
+
+    for segment in boss_query.iter().flat_map(|boss| &boss.segments) {
+        draw_glyph(
+            &mut frame,
+            &camera_offset,
+            segment.position,
+            segment.character,
+            segment.color,
+        );
+    }
+}
+
+fn draw_player(
+    mut frame: ResMut<AsciiFrame>,
+    camera_offset: Res<CameraOffset>,
+    player_query: Query<(&GridPosition, Option<&StatusEffect>), With<PlayerTag>>,
+) {
+    if let Ok((position, status_effect)) = player_query.single() {
+        let color = status_effect.map_or(Color::linear_rgb(1.0, 1.0, 1.0), |effect| effect.color);
+        draw_glyph(&mut frame, &camera_offset, position.world, '@', color);
+    }
+}
+
+fn draw_world_objects(
+    mut frame: ResMut<AsciiFrame>,
+    camera_offset: Res<CameraOffset>,
     portal_query: Query<&Portal>,
     campfire_query: Query<&Campfire>,
     ember_query: Query<&Ember>,
     shop_npc_query: Query<&ShopNpc>,
-    frame: &mut AsciiFrame,
-    camera_offset: Res<CameraOffset>,
-    seconds_survived: f32,
-    ruleset: &Ruleset,
-    level: Res<Level>,
-    map: Option<Res<Map>>,
 ) {
-    frame.clear();
-    let terminal_size = frame.size;
-
-    if let Some(map) = map {
-        draw_map(frame, &map, camera_offset.0, terminal_size);
-    }
-
-    // draw orbs
-    for orb in orb_query.iter() {
-        let world_position = orb.position - camera_offset.0;
-        let draw_position = world_to_screen(world_position, terminal_size);
-
-        if frame.contains(draw_position) {
-            frame.put_char(
-                draw_position,
-                'o',
-                Color::linear_rgba(0.8, 0.2, 0.8, 1.0),
-                Color::NONE,
-            );
-        }
-    }
-
-    for orb in upgrade_orb_query.iter() {
-        let world_position = orb.position - camera_offset.0;
-        let draw_position = world_to_screen(world_position, terminal_size);
-
-        if frame.contains(draw_position) {
-            frame.put_char(
-                draw_position,
-                'O',
-                Color::linear_rgb(1.0, 0.85, 0.0),
-                Color::NONE,
-            );
-        }
-    }
-
-    // draw enemies
-    for enemy in enemy_query.iter() {
-        let world_position = enemy.position - camera_offset.0;
-        let draw_position = world_to_screen(world_position, terminal_size);
-
-        if frame.contains(draw_position) {
-            frame.put_char(
-                draw_position,
-                'd',
-                Color::linear_rgba(1.0, 1.0, 1.0, 1.0),
-                Color::NONE,
-            );
-        }
-    }
-
-    // draw bosses
-    for boss in boss_query.iter() {
-        for segment in &boss.segments {
-            let world_position = segment.position - camera_offset.0;
-            let draw_position = world_to_screen(world_position, terminal_size);
-
-            if frame.contains(draw_position) {
-                frame.put_char(draw_position, segment.character, segment.color, Color::NONE);
-            }
-        }
-    }
-
-    for (projectile, fireball) in projectile_query.iter() {
-        let world_position = projectile.position - camera_offset.0;
-        let draw_position = world_to_screen(world_position, terminal_size);
-
-        if frame.contains(draw_position) {
-            let (ch, color) = if fireball.is_some() {
-                ('@', Color::linear_rgb(1.0, 0.3, 0.0))
-            } else {
-                ('*', Color::linear_rgb(0.7, 0.2, 1.0))
-            };
-            frame.put_char(draw_position, ch, color, Color::NONE);
-        }
-    }
-
-    // draw player
-    if let Ok((pos, _, _, _, status_effect)) = player_query.single() {
-        let draw_position = world_to_screen(pos.world - camera_offset.0, terminal_size);
-        let color: Color = status_effect
-            .map(|effect| effect.color)
-            .unwrap_or_else(|| Color::linear_rgba(1.0, 1.0, 1.0, 1.0));
-        frame.put_char(draw_position, '@', color, Color::NONE);
-    }
-
-    // draw portals
     for portal in portal_query.iter() {
-        let world_position = portal.position - camera_offset.0;
-        let draw_position = world_to_screen(world_position, terminal_size);
-
-        if frame.contains(draw_position) {
-            frame.put_char(
-                draw_position,
-                'P',
-                Color::linear_rgba(0.0, 1.0, 1.0, 1.0),
-                Color::NONE,
-            );
-        }
+        let color = Color::linear_rgb(0.0, 1.0, 1.0);
+        draw_glyph(&mut frame, &camera_offset, portal.position, 'P', color);
     }
 
-    // draw campfire
     for campfire in campfire_query.iter() {
-        let world_position = campfire.position - camera_offset.0;
-        let draw_position = world_to_screen(world_position, terminal_size);
-        let wood_position = IVec2::new(draw_position.x, draw_position.y + 1);
-        if frame.contains(wood_position) {
-            frame.put_char(
-                wood_position,
-                '=',
-                Color::linear_rgb(0.5, 0.25, 0.0),
-                Color::NONE,
-            );
-        }
-        if frame.contains(draw_position) {
-            let (character, color) = campfire.get_current_visual();
-            frame.put_char(draw_position, character, color, Color::NONE);
-        }
+        // the wood sits one cell below the flame
+        let wood_position = campfire.position - IVec2::Y;
+        let wood_color = Color::linear_rgb(0.5, 0.25, 0.0);
+        draw_glyph(&mut frame, &camera_offset, wood_position, '=', wood_color);
+
+        let (character, color) = campfire.get_current_visual();
+        draw_glyph(
+            &mut frame,
+            &camera_offset,
+            campfire.position,
+            character,
+            color,
+        );
     }
 
     for ember in ember_query.iter() {
-        let world_position = ember.position - camera_offset.0;
-        let draw_position = world_to_screen(world_position, terminal_size);
-
-        if frame.contains(draw_position) {
-            frame.put_char(
-                draw_position,
-                '.',
-                Color::linear_rgb(1.0, 0.5, 0.0),
-                Color::NONE,
-            );
-        }
+        let color = Color::linear_rgb(1.0, 0.5, 0.0);
+        draw_glyph(&mut frame, &camera_offset, ember.position, '.', color);
     }
 
-    // draw shop npcs
     for shop_npc in shop_npc_query.iter() {
-        let world_position = shop_npc.position - camera_offset.0;
-        let draw_position = world_to_screen(world_position, terminal_size);
-        if frame.contains(draw_position) {
-            frame.put_char(
-                draw_position,
-                'S',
-                Color::linear_rgb(0.0, 1.0, 1.0),
-                Color::NONE,
-            );
-        }
+        let color = Color::linear_rgb(0.0, 1.0, 1.0);
+        draw_glyph(&mut frame, &camera_offset, shop_npc.position, 'S', color);
     }
+}
 
-    // draw player info(hp bar, xp, etc)
-    if let Ok((_, health, xp, arcanum, _)) = player_query.single() {
+fn draw_hud(
+    mut frame: ResMut<AsciiFrame>,
+    player_query: Query<(&Health, &Experience, &Arcanum), With<PlayerTag>>,
+    survival_timer: Res<SurvivalTimer>,
+    ruleset: Res<Ruleset>,
+    level: Res<Level>,
+) {
+    if let Ok((health, xp, arcanum)) = player_query.single() {
         let height = frame.size.y as i32;
         let base_y = (height - 3).max(0) as usize;
         // 1 bar char per 5 hp/mana/xp, clamped to fit on screen
@@ -329,7 +254,7 @@ pub fn draw_scene(
         let xp_bar_len = (xp.to_next as usize / 5).clamp(20, max_bar_len);
 
         draw_resource_bar(
-            frame,
+            &mut frame,
             ResourceBarConfig {
                 resource_name: "Health",
                 filled_char: '#',
@@ -342,7 +267,7 @@ pub fn draw_scene(
             },
         );
         draw_resource_bar(
-            frame,
+            &mut frame,
             ResourceBarConfig {
                 resource_name: "Mana",
                 filled_char: '#',
@@ -355,7 +280,7 @@ pub fn draw_scene(
             },
         );
         draw_resource_bar(
-            frame,
+            &mut frame,
             ResourceBarConfig {
                 resource_name: &format!("XP (Lvl {})", xp.level),
                 filled_char: '#',
@@ -369,7 +294,122 @@ pub fn draw_scene(
         );
     }
 
-    if matches!(level.as_ref(), Level::Survival) {
-        draw_survival_timer(frame, seconds_survived, ruleset);
+    if matches!(*level, Level::Survival) {
+        draw_survival_timer(&mut frame, survival_timer.0.elapsed_secs(), &ruleset);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::spells::{
+        ActiveArea, AreaStyle, GroundEffect, Projectile, Propagation, SpellId, SpellPresentation,
+    };
+
+    const SIZE: UVec2 = UVec2::new(60, 40);
+
+    fn render_app() -> App {
+        let mut app = App::new();
+        app.insert_resource(AsciiFrame::new(SIZE))
+            .init_resource::<CameraOffset>()
+            .init_resource::<SurvivalTimer>()
+            .init_resource::<Ruleset>()
+            .init_resource::<Level>()
+            .add_systems(Update, scene_draw_systems());
+        app
+    }
+
+    fn character_at(app: &App, position: IVec2) -> char {
+        let screen = world_to_screen(position, SIZE);
+        let frame = app.world().resource::<AsciiFrame>();
+        frame
+            .cell_at(screen.x as u32, screen.y as u32)
+            .expect("position should be on screen")
+            .ch
+    }
+
+    fn projectile(position: IVec2) -> (Projectile, SpellPresentation) {
+        let projectile = Projectile {
+            position: position.as_vec2(),
+            speed: 0.0,
+            lifetime: Timer::default(),
+            target: Entity::PLACEHOLDER,
+            destination: position,
+            on_hit: vec![],
+            on_impact: vec![],
+            propagation: Propagation {
+                chains: 0,
+                chain_range: 0.0,
+            },
+            already_hit: vec![],
+        };
+        (projectile, SpellId::MagicMissile.definition().presentation)
+    }
+
+    #[test]
+    fn later_layers_cover_earlier_ones() {
+        let mut app = render_app();
+        let cells: [IVec2; 5] = std::array::from_fn(|i| IVec2::new(10 + i as i32 * 5, 20));
+
+        // spawned top layer first, so spawn order can't produce the right result
+        let world = app.world_mut();
+        world.spawn(Portal::new(cells[4]));
+        world.spawn(PlayerBundle::at_screen(cells[3], cells[3]));
+        world.spawn_batch(
+            cells[2..]
+                .iter()
+                .map(|cell| projectile(*cell))
+                .collect::<Vec<_>>(),
+        );
+        world.spawn_batch(
+            cells[1..]
+                .iter()
+                .map(|cell| Enemy::new(*cell))
+                .collect::<Vec<_>>(),
+        );
+        world.spawn_batch(cells.map(|cell| Orb::new(cell, 1)));
+        app.update();
+
+        assert_eq!(
+            cells.map(|cell| character_at(&app, cell)),
+            ['o', 'd', '*', '@', 'P']
+        );
+    }
+
+    #[test]
+    fn hud_covers_the_world() {
+        let mut app = render_app();
+        let health_label = IVec2::new(0, 2);
+        app.world_mut()
+            .spawn(PlayerBundle::at_screen(IVec2::splat(20), IVec2::splat(20)));
+        app.world_mut().spawn(Enemy::new(health_label));
+        app.update();
+
+        assert_eq!(character_at(&app, health_label), 'H');
+    }
+
+    #[test]
+    fn explosions_never_hide_enemies() {
+        for style in [AreaStyle::Ring, AreaStyle::Glow] {
+            let mut app = render_app();
+            let center = IVec2::splat(20);
+            let beside = center + IVec2::X;
+            let GroundEffect::SpawnArea(mut area) =
+                SpellId::Fireball.definition().on_impact.remove(0);
+            area.style = style;
+            app.world_mut().spawn(ActiveArea::new(center, area));
+            app.world_mut()
+                .spawn_batch([Enemy::new(center), Enemy::new(beside)]);
+            app.world_mut().spawn(Orb::new(center - IVec2::X, 1));
+            app.update();
+
+            assert_eq!(character_at(&app, center), 'd');
+            assert_eq!(character_at(&app, beside), 'd');
+            let screen = world_to_screen(center, SIZE);
+            let frame = app.world().resource::<AsciiFrame>();
+            let background = frame.cell_at(screen.x as u32, screen.y as u32).unwrap().bg;
+            // only the glow changes the background, and it shows behind the enemy
+            assert_eq!(background != Color::BLACK, style == AreaStyle::Glow);
+        }
     }
 }

@@ -2,11 +2,11 @@ use bevy::prelude::*;
 
 use crate::objects::{Health, PlayerTag};
 use crate::spells::Arcanum;
-use crate::upgrades::modifiers::{PlayerModifiers, SpellModifiers};
+use crate::upgrades::PlayerModifiers;
 use crate::upgrades::*;
 
 pub fn apply_upgrade(
-    upgrade: &UpgradeDefinition,
+    upgrade: &Upgrade,
     health: &mut Health,
     arcanum: &mut Arcanum,
     modifiers: &mut PlayerModifiers,
@@ -29,51 +29,10 @@ pub fn apply_upgrade(
             UpgradeEffect::IncomingDamageMultiplier(multiplier) => {
                 modifiers.incoming_damage_multiplier *= multiplier;
             }
-            UpgradeEffect::CastCooldownMultiplier(multiplier) => {
-                modifiers.cast_cooldown_multiplier *= multiplier;
-            }
-            UpgradeEffect::SpellDamageMultiplier { spell, multiplier } => match spell {
-                None => modifiers.global_damage_multiplier *= multiplier,
-                Some(s) => {
-                    modifiers
-                        .spell_modifiers
-                        .entry(*s)
-                        .or_insert_with(SpellModifiers::new)
-                        .damage_multiplier *= multiplier;
-                }
-            },
-            UpgradeEffect::SpellSpeedMultiplier { spell, multiplier } => match spell {
-                None => modifiers.global_speed_multiplier *= multiplier,
-                Some(s) => {
-                    modifiers
-                        .spell_modifiers
-                        .entry(*s)
-                        .or_insert_with(SpellModifiers::new)
-                        .speed_multiplier *= multiplier;
-                }
-            },
-            UpgradeEffect::SpellManaCostMultiplier { spell, multiplier } => match spell {
-                None => modifiers.global_mana_cost_multiplier *= multiplier,
-                Some(s) => {
-                    modifiers
-                        .spell_modifiers
-                        .entry(*s)
-                        .or_insert_with(SpellModifiers::new)
-                        .mana_cost_multiplier *= multiplier;
-                }
-            },
-            UpgradeEffect::ExtraProjectiles { spell, count } => match spell {
-                None => modifiers.extra_projectiles += count,
-                Some(s) => {
-                    modifiers
-                        .spell_modifiers
-                        .entry(*s)
-                        .or_insert_with(SpellModifiers::new)
-                        .extra_projectiles += count;
-                }
-            },
-            UpgradeEffect::LearnSpell(spell_type) => {
-                arcanum.learn_spell(*spell_type);
+            // read from `PlayerUpgrades` when casting
+            UpgradeEffect::ModifySpell(_) => {}
+            UpgradeEffect::LearnSpell(spell) => {
+                arcanum.learn_spell(*spell);
             }
         }
     }
@@ -81,12 +40,12 @@ pub fn apply_upgrade(
     if let Some(existing) = player_upgrades
         .acquired
         .iter_mut()
-        .find(|a| a.id == upgrade.id)
+        .find(|a| a.upgrade.id == upgrade.id)
     {
-        existing.stacks += 1;
+        existing.stacks = existing.stacks.saturating_add(1);
     } else {
         player_upgrades.acquired.push(AcquiredUpgrade {
-            id: upgrade.id,
+            upgrade: upgrade.clone(),
             stacks: 1,
         });
     }

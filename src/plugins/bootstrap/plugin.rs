@@ -17,7 +17,6 @@ impl Plugin for BootstrapPlugin {
         }),))
             .init_state::<GameState>()
             .init_resource::<EnemySpawnTimer>()
-            .init_resource::<ProjectileCooldownTimer>()
             .init_resource::<PlayerMovementTimer>()
             .init_resource::<EnemyMovementTimer>()
             .init_resource::<DamageEffectTimer>()

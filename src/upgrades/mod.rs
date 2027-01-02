@@ -6,7 +6,7 @@ use bevy::prelude::*;
 
 pub use modifiers::PlayerModifiers;
 
-use crate::spells::SpellType;
+use crate::spells::{SpellId, SpellModifier};
 
 #[derive(Clone, Debug)]
 pub enum UpgradeEffect {
@@ -14,24 +14,8 @@ pub enum UpgradeEffect {
     IncreaseMaxMana(f32),
     IncreaseManaRegen(f32),
     IncomingDamageMultiplier(f32),
-    CastCooldownMultiplier(f32),
-    SpellDamageMultiplier {
-        spell: Option<SpellType>,
-        multiplier: f32,
-    },
-    SpellSpeedMultiplier {
-        spell: Option<SpellType>,
-        multiplier: f32,
-    },
-    SpellManaCostMultiplier {
-        spell: Option<SpellType>,
-        multiplier: f32,
-    },
-    ExtraProjectiles {
-        spell: Option<SpellType>,
-        count: u32,
-    },
-    LearnSpell(SpellType),
+    ModifySpell(SpellModifier),
+    LearnSpell(SpellId),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,20 +38,20 @@ impl UpgradeRarity {
 }
 
 #[derive(Clone, Debug)]
-pub struct UpgradeDefinition {
+pub struct Upgrade {
     pub id: &'static str, // todo: since this is strictly used for comparison, we should probably compare hashes instead
     pub name: &'static str,
     pub description: &'static str,
     pub rarity: UpgradeRarity,
     pub effects: Vec<UpgradeEffect>,
     pub weight: f32,
-    pub max_stacks: u32,
+    pub max_stacks: u8,
 }
 
 #[derive(Clone, Debug)]
 pub struct AcquiredUpgrade {
-    pub id: &'static str,
-    pub stacks: u32,
+    pub upgrade: Upgrade,
+    pub stacks: u8,
 }
 
 #[derive(Component, Default, Clone, Debug)]
@@ -76,12 +60,27 @@ pub struct PlayerUpgrades {
 }
 
 impl PlayerUpgrades {
-    pub fn stack_count(&self, id: &str) -> u32 {
+    pub fn stack_count(&self, id: &str) -> u8 {
         self.acquired
             .iter()
-            .find(|a| a.id == id)
+            .find(|a| a.upgrade.id == id)
             .map(|a| a.stacks)
             .unwrap_or(0)
+    }
+
+    // every spell change from acquired upgrades, once per stack
+    pub fn spell_modifiers(&self) -> Vec<SpellModifier> {
+        let mut modifiers = Vec::new();
+        for acquired in &self.acquired {
+            for effect in &acquired.upgrade.effects {
+                if let UpgradeEffect::ModifySpell(modifier) = effect {
+                    for _ in 0..acquired.stacks {
+                        modifiers.push(modifier.clone());
+                    }
+                }
+            }
+        }
+        modifiers
     }
 }
 
@@ -93,7 +92,7 @@ pub enum UpgradeSource {
 
 #[derive(Resource)]
 pub struct UpgradeSelectionState {
-    pub options: Vec<UpgradeDefinition>,
+    pub options: Vec<Upgrade>,
     pub selected_index: usize,
     pub source: UpgradeSource,
 }
@@ -110,5 +109,5 @@ pub struct ShowUpgradeSelectionEvent {
 
 #[derive(Event)]
 pub struct UpgradeSelectedEvent {
-    pub upgrade: UpgradeDefinition,
+    pub upgrade: Upgrade,
 }

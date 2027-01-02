@@ -7,6 +7,7 @@ use super::selection_render::render_upgrade_selection;
 use crate::objects::PlayerTag;
 use crate::plugins::core::GameSet;
 use crate::resources::GameState;
+use crate::spells::Arcanum;
 use crate::upgrades::*;
 
 pub struct UpgradePlugin;
@@ -49,7 +50,7 @@ fn handle_show_upgrade_selection(
     mut pending: ResMut<PendingUpgradeSelections>,
     mut next_state: ResMut<NextState<GameState>>,
     pool: Res<UpgradePool>,
-    player_query: Query<&PlayerUpgrades, With<PlayerTag>>,
+    player_query: Query<(&PlayerUpgrades, &Arcanum), With<PlayerTag>>,
     selection: Option<Res<UpgradeSelectionState>>,
     mut commands: Commands,
 ) {
@@ -64,9 +65,12 @@ fn handle_show_upgrade_selection(
 
     let source = pending.queue.pop_front().unwrap();
 
-    let player_upgrades = player_query.single().map(|u| u.clone()).unwrap_or_default();
+    let (player_upgrades, arcanum) = player_query
+        .single()
+        .map(|(upgrades, arcanum)| (upgrades.clone(), arcanum.clone()))
+        .unwrap_or_default();
 
-    let options = select_random_upgrades(&pool, &player_upgrades, 3);
+    let options = select_random_upgrades(&pool, &player_upgrades, &arcanum, 3);
 
     commands.insert_resource(UpgradeSelectionState {
         options,
@@ -81,16 +85,19 @@ fn check_pending_upgrades(
     mut pending: ResMut<PendingUpgradeSelections>,
     mut next_state: ResMut<NextState<GameState>>,
     pool: Res<UpgradePool>,
-    player_query: Query<&PlayerUpgrades, With<PlayerTag>>,
+    player_query: Query<(&PlayerUpgrades, &Arcanum), With<PlayerTag>>,
     mut commands: Commands,
 ) {
     // clean up the old selection state, then check if more are queued
     commands.remove_resource::<UpgradeSelectionState>();
 
     if let Some(source) = pending.queue.pop_front() {
-        let player_upgrades = player_query.single().map(|u| u.clone()).unwrap_or_default();
+        let (player_upgrades, arcanum) = player_query
+            .single()
+            .map(|(upgrades, arcanum)| (upgrades.clone(), arcanum.clone()))
+            .unwrap_or_default();
 
-        let options = select_random_upgrades(&pool, &player_upgrades, 3);
+        let options = select_random_upgrades(&pool, &player_upgrades, &arcanum, 3);
 
         commands.insert_resource(UpgradeSelectionState {
             options,

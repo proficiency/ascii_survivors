@@ -2,7 +2,7 @@ use bevy::prelude::*;
 
 use crate::{
     maps,
-    objects::{Boss, Enemy, Orb, PlayerBundle, PlayerTag, Projectile},
+    objects::{Boss, Enemy, Orb, PlayerBundle, PlayerTag},
     plugins::core::GameSet,
     plugins::enemy::{spawn_bosses, spawn_enemies},
     plugins::world::{
@@ -10,7 +10,8 @@ use crate::{
         portal_transition::render_portal_transition, shop_npc_spawn::spawn_shop_npcs_on_rest_level,
     },
     resources::{AsciiGrid, CameraOffset, CinematicCamera, GameState, Level},
-    spells::SpellType,
+    spells::{SpellEntity, SpellId},
+    upgrades::PlayerModifiers,
 };
 
 pub struct SpawnPlugin;
@@ -55,6 +56,7 @@ impl Plugin for WorldPlugin {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn spawn_player(
     mut commands: Commands,
     player_query: Query<Entity, With<PlayerTag>>,
@@ -62,6 +64,7 @@ fn spawn_player(
     mut cinematic: ResMut<CinematicCamera>,
     mut camera_offset: ResMut<CameraOffset>,
     level: Res<Level>,
+    mut modifiers: ResMut<PlayerModifiers>,
     mut level_changed_events: EventWriter<crate::events::LevelChangedEvent>,
 ) {
     if player_query.is_empty() {
@@ -77,9 +80,11 @@ fn spawn_player(
         );
 
         let mut bundle = PlayerBundle::at_screen(screen_center, world_pos);
-        bundle.arcanum.learn_spell(SpellType::Fireball);
-        bundle.arcanum.learn_spell(SpellType::MagicMissile);
+        bundle.arcanum.learn_spell(SpellId::Fireball);
+        bundle.arcanum.learn_spell(SpellId::MagicMissile);
+        bundle.arcanum.learn_spell(SpellId::ChainLightning);
         commands.spawn(bundle);
+        *modifiers = PlayerModifiers::default();
 
         // fire level changed event on initial spawn so the music starts
         level_changed_events.write(crate::events::LevelChangedEvent { new_level: *level });
@@ -90,7 +95,7 @@ fn spawn_player(
 pub fn setup_level_transition(
     mut commands: Commands,
     enemy_query: Query<Entity, With<Enemy>>,
-    projectile_query: Query<Entity, With<Projectile>>,
+    spell_query: Query<Entity, With<SpellEntity>>,
     orb_query: Query<Entity, With<Orb>>,
     upgrade_orb_query: Query<Entity, With<crate::objects::UpgradeOrb>>,
     boss_query: Query<Entity, With<Boss>>,
@@ -107,8 +112,8 @@ pub fn setup_level_transition(
     for boss in boss_query.iter() {
         commands.entity(boss).despawn();
     }
-    for projectile in projectile_query.iter() {
-        commands.entity(projectile).despawn();
+    for spell_entity in spell_query.iter() {
+        commands.entity(spell_entity).despawn();
     }
     for orb in orb_query.iter() {
         commands.entity(orb).despawn();

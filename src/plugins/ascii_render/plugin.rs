@@ -24,7 +24,7 @@ impl Plugin for AsciiRenderPlugin {
                 (update_cinematic_target, update_cinematic_camera)
                     .chain()
                     .after(crate::plugins::player::player_movement)
-                    .before(crate::plugins::rendering::render_system),
+                    .before(crate::plugins::rendering::SceneDrawSet),
             )
             .add_systems(
                 Update,
